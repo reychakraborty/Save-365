@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b32"><meta name="description" content="Your 365-day savings challenge. Save any day, in any order.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icons/icon-192.png">
+<title>Save365 — Your Savings Challenge</title>
+<style>
+:root{--green:#123b32;--mint:#dff3e9;--bg:#f4f7f4;--ink:#17251f;--muted:#68776f;--line:#e3eae5;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--green);color:white;padding:24px 18px 28px;border-radius:0 0 25px 25px}
+.wrap{max-width:760px;margin:auto} .top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:23px;font-weight:800;letter-spacing:-.7px}.tag{font-size:12px;color:#c8e4d7}
+main{padding:18px;max-width:760px;margin:auto}.hero{margin-top:18px}.eyebrow{font-size:12px;color:#c8e4d7;text-transform:uppercase;letter-spacing:1.3px}.big{font-size:34px;font-weight:800;margin:5px 0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:20px}.stat{background:#ffffff17;border:1px solid #ffffff20;border-radius:14px;padding:12px}.stat small{display:block;color:#c8e4d7;font-size:11px}.stat strong{display:block;font-size:17px;margin-top:4px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:15px;box-shadow:0 3px 12px #193d2910}.card h2{font-size:17px;margin:0 0 5px}.muted{color:var(--muted);font-size:13px}.progress{height:9px;background:#e9efeb;border-radius:99px;overflow:hidden;margin:14px 0 6px}.bar{height:100%;background:#26966b;width:0%;border-radius:99px;transition:width .2s}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.btn{border:0;border-radius:12px;padding:12px 15px;font-weight:700;font-size:14px;background:var(--green);color:white;cursor:pointer}.btn.secondary{background:var(--mint);color:var(--green)}.btn:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:14px}.day{border:1px solid var(--line);background:#fff;border-radius:10px;min-height:53px;padding:6px 2px;text-align:center;cursor:pointer;color:var(--ink)}.day b{display:block;font-size:14px}.day small{font-size:9px;color:var(--muted)}.day.done{background:#dff3e9;border-color:#8ac9aa;color:#14563e}.day.done small{color:#276c50}.day.selected{outline:2px solid var(--green)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.controls select,.controls input{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;font:inherit}.history{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}.history:last-child{border:0}.history button{border:0;background:transparent;color:#a33;cursor:pointer;font-weight:700}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:16px 0 28px}
+@media(min-width:600px){main{padding-top:24px}.day{min-height:62px}.day b{font-size:16px}.day small{font-size:10px}}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="top"><div class="brand">✦ Save365</div><div class="tag">SMALL STEPS. BIG SAVINGS.</div></div>
+<div class="hero"><div class="eyebrow">Your 365-day savings challenge</div><div class="big" id="savedTop">₹0 saved</div><div class="tag">Your goal is ₹66,795</div></div>
+<div class="stats"><div class="stat"><small>Saved</small><strong id="saved">₹0</strong></div><div class="stat"><small>Remaining</small><strong id="remaining">₹66,795</strong></div><div class="stat"><small>Completed</small><strong id="completed">0 / 365</strong></div></div>
+</div></header>
+<main>
+<section class="card"><h2>Your progress</h2><div class="muted" id="percent">0% completed</div><div class="progress"><div class="bar" id="bar"></div></div><div class="muted">Complete the days in any order. Day 365 means save ₹365 — you can do it whenever you like.</div></section>
+<section class="card"><h2>Choose a day</h2><div class="muted">Tap any day to record its matching amount.</div>
+<div class="actions"><button class="btn secondary" id="allBtn">Show all days</button><button class="btn secondary" id="pendingBtn">Show pending only</button></div>
+<div class="controls"><label class="muted" for="month">Jump to:</label><select id="month"></select><span class="muted" id="shown"></span></div>
+<div class="grid" id="grid"></div></section>
+<section class="card" id="entry"><h2>Record a saving</h2><div class="muted" id="hint">Select a day above to begin.</div>
+<div class="controls" style="margin-top:12px"><input id="date" type="date" aria-label="Deposit date"><button class="btn" id="saveBtn" disabled>Mark as saved</button></div>
+<div class="muted" style="margin-top:9px">The amount is fixed by the day number. Your records stay on this device.</div></section>
+<section class="card"><h2>Recent savings</h2><div class="muted">Your latest recorded deposits.</div><div id="history" style="margin-top:8px"></div></section>
+<footer>Save365 · Your data is stored locally on this device. Export/backup your data regularly if you change phones.</footer>
+</main>
+<script>
+const GOAL=66795, KEY='save365-v1';
+let records={}; try{records=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){records={}}
+let selected=null, pendingOnly=false, month=1;
+const $=id=>document.getElementById(id), money=n=>'₹'+Number(n).toLocaleString('en-IN');
+const today=()=>new Date().toISOString().slice(0,10);
+$('date').value=today();
+for(let m=1;m<=12;m++){let o=document.createElement('option');o.value=m;o.textContent='Days '+((m-1)*31+1)+'–'+Math.min(m*31,365);$('month').append(o)}
+$('month').value='1';
+function persist(){localStorage.setItem(KEY,JSON.stringify(records));render()}
+function totals(){let ids=Object.keys(records);let sum=ids.reduce((s,k)=>s+Number(k),0);return {sum,count:ids.length}}
+function render(){
+ let t=totals(),left=GOAL-t.sum,pct=Math.round(t.sum/GOAL*100);
+ $('savedTop').textContent=money(t.sum)+' saved';$('saved').textContent=money(t.sum);$('remaining').textContent=money(left);$('completed').textContent=t.count+' / 365';$('percent').textContent=pct+'% completed';$('bar').style.width=pct+'%';
+ renderGrid();renderHistory();
+}
+function renderGrid(){
+ let start=(month-1)*31+1,end=Math.min(month*31,365);$('grid').innerHTML='';let shown=0;
+ for(let i=start;i<=end;i++){if(pendingOnly&&records[i])continue;shown++;let b=document.createElement('button');b.className='day'+(records[i]?' done':'')+(selected===i?' selected':'');b.innerHTML='<b>'+i+'</b><small>'+(records[i]?'✓ Saved':money(i))+'</small>';b.onclick=()=>selectDay(i);$('grid').append(b)}
+ $('shown').textContent=shown+' days shown';
+}
+function selectDay(i){selected=i;$('hint').textContent='Day '+i+' selected — save '+money(i)+'.'+(records[i]?' Already saved on '+records[i]+'.':'');$('saveBtn').disabled=!!records[i];$('saveBtn').textContent=records[i]?'Already saved':'Save '+money(i);renderGrid()}
+function renderHistory(){let el=$('history'),items=Object.entries(records).sort((a,b)=>b[1].localeCompare(a[1])).slice(0,12);el.innerHTML='';if(!items.length){el.innerHTML='<p class="muted">No savings recorded yet. Choose a day to make your first deposit.</p>';return}
+ items.forEach(([day,date])=>{let row=document.createElement('div');row.className='history';let left=document.createElement('div');left.innerHTML='<b>Day '+day+' · '+money(day)+'</b><div class="muted">'+date+'</div>';let undo=document.createElement('button');undo.textContent='Undo';undo.onclick=()=>{if(confirm('Remove Day '+day+' from your savings records?')){delete records[day];if(selected===Number(day))selectDay(Number(day));persist()}};row.append(left,undo);el.append(row)})
+}
+$('saveBtn').onclick=()=>{if(!selected||records[selected])return;records[selected]=$('date').value||today();persist();$('hint').textContent='Great! Day '+selected+' is recorded as saved.';selectDay(selected)};
+$('month').onchange=e=>{month=Number(e.target.value);renderGrid()};
+$('allBtn').onclick=()=>{pendingOnly=false;renderGrid()};
+$('pendingBtn').onclick=()=>{pendingOnly=true;renderGrid()};
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));}
+</script></body></html>
